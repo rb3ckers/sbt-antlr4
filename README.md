@@ -42,6 +42,10 @@ All scoped under `Antlr4`:
 | `antlr4Options` | `Map[String, String]` | `Map.empty` | `-D<key>=<value>` overrides |
 | `antlr4ExtraArgs` | `Seq[String]` | `Seq.empty` | Raw CLI args escape hatch |
 
+## sbt 2 action cache
+
+On sbt 2, generation is a cached action: unchanged grammars (including everything under `antlr4Source` and `antlr4Library`), tool jars and settings restore the generated sources from sbt's local or remote cache instead of running ANTLR. Existing files named in `antlr4ExtraArgs` are inputs too, as are the `.g4` and `.tokens` files directly inside a directory named there (for example with `-lib`). Only `antlr4Output` directories below sbt's output directory (the default) are cached; other locations, and sbt 1, regenerate when inputs change as before.
+
 ## Examples
 
 ```scala

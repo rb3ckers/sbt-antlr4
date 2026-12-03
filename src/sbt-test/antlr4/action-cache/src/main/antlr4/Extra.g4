@@ -1,0 +1,3 @@
+grammar Extra;
+
+extra : 'x' ;

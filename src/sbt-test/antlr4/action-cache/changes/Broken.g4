@@ -1,0 +1,3 @@
+grammar Broken;
+
+broken : ( 'a' ;

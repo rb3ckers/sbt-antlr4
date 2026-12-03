@@ -1,0 +1,91 @@
+# Files left by another generator, and listed by the 1.1.0 task, are not ours to delete.
+> plantOtherGenerator
+> Antlr4 / antlr4Generate
+> assertRan yes yes
+> generated exists CalcParser.java
+> generated exists Other.java
+
+# With the sources gone, sbt 2 restores them from the action cache; sbt 1 regenerates.
+> deleteGenerated
+> generated absent CalcParser.java
+> Antlr4 / antlr4Generate
+> assertRan yes no
+> generated exists CalcParser.java
+> generated exists ExtraParser.java
+> checkHeader
+> compile
+> run
+
+# A changed grammar, an imported grammar and an option each regenerate.
+$ copy-file changes/Calc.g4 src/main/antlr4/Calc.g4
+> Antlr4 / antlr4Generate
+> assertRan yes yes
+# sbt 1 does not track imported grammars.
+$ copy-file changes/Common.g4 src/main/antlr4-imports/Common.g4
+> Antlr4 / antlr4Generate
+> assertRan any yes
+> set Antlr4 / antlr4Visitor := true
+> Antlr4 / antlr4Generate
+> assertRan yes yes
+> generated exists CalcBaseVisitor.java
+
+# Removing a grammar removes its generated files.
+$ delete src/main/antlr4/Extra.g4
+> Antlr4 / antlr4Generate
+> assertRan yes yes
+> generated absent ExtraParser.java
+> generated exists CalcParser.java
+
+# Returning to an earlier input state restores that output and drops files that no longer belong.
+$ copy-file changes/Extra.g4 src/main/antlr4/Extra.g4
+> Antlr4 / antlr4Generate
+> assertRan yes no
+> generated exists ExtraParser.java
+$ delete src/main/antlr4/Extra.g4
+> Antlr4 / antlr4Generate
+> assertRan yes no
+> generated absent ExtraParser.java
+
+# Files named in antlr4ExtraArgs are inputs too.
+$ mkdir extra-imports
+$ copy-file src/main/antlr4-imports/Common.g4 extra-imports/Common.g4
+> set Antlr4 / antlr4ExtraArgs := Seq("-Xlog", "-lib", "extra-imports")
+> Antlr4 / antlr4Generate
+> assertRan yes yes
+$ copy-file changes/Common2.g4 extra-imports/Common.g4
+> Antlr4 / antlr4Generate
+> assertRan any yes
+
+# A directory in antlr4ExtraArgs counts only for the grammars and token files directly inside it.
+$ copy-file changes/Common.g4 Common.g4
+> set Antlr4 / antlr4ExtraArgs := Seq("-Xlog", "-lib", ".")
+> Antlr4 / antlr4Generate
+> assertRan yes yes
+$ copy-file changes/Common2.g4 Common.g4
+> Antlr4 / antlr4Generate
+> assertRan any yes
+$ delete Common.g4
+$ copy-file changes/Common.g4 src/Common.g4
+> set Antlr4 / antlr4ExtraArgs := Seq("-Xlog", "-lib", "src")
+> Antlr4 / antlr4Generate
+> assertRan yes yes
+$ copy-file changes/Extra.g4 src/main/scala/notes.txt
+> Antlr4 / antlr4Generate
+> assertRan no no
+$ delete src/main/scala/notes.txt src/Common.g4
+> set Antlr4 / antlr4ExtraArgs := Seq("-Xlog")
+
+# A failed run is not cached as a success.
+$ copy-file changes/Broken.g4 src/main/antlr4/Broken.g4
+-> Antlr4 / antlr4Generate
+> assertRan yes yes
+-> Antlr4 / antlr4Generate
+> assertRan yes yes
+$ delete src/main/antlr4/Broken.g4
+> Antlr4 / antlr4Generate
+> compile
+
+# Without a grammar directory there is nothing to generate, and earlier output is removed.
+$ delete src/main/antlr4
+> Antlr4 / antlr4Generate
+> generated absent CalcParser.java
