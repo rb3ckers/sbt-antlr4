@@ -2,5 +2,6 @@
 > Antlr4 / antlr4Generate
 $ exists target/antlr4-generated/ExprParser.java
 $ exists target/antlr4-generated/ExprLexer.java
+> checkHeaders
 > compile
 > run

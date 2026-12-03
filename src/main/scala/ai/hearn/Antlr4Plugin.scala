@@ -54,6 +54,7 @@ object Antlr4Plugin extends AutoPlugin {
     val log = streams.value.log
     val cacheDir = streams.value.cacheDirectory / "antlr4"
     val packageOutput = (Antlr4 / antlr4PackageOutput).value
+    val baseDir = baseDirectory.value
 
     val antlrOutputDir = if (packageOutput)
       pkg.fold(outputDir) { p =>
@@ -97,7 +98,7 @@ object Antlr4Plugin extends AutoPlugin {
       val cachedFn = FileFunction.cached(fnCacheDir) { (_: Set[File]) =>
         if (prevOutputs.exists()) IO.delete(IO.readLines(prevOutputs).map(new File(_)))
         antlrOutputDir.mkdirs()
-        val exitCode = runAntlr(toolArgs, grammars, log)
+        val exitCode = runAntlr(toolArgs, grammars, baseDir, log)
         if (exitCode != 0) sys.error(s"ANTLR4 code generation failed (exit code $exitCode)")
         val generated = (outputDir ** ("*.java" | "*.cs" | "*.py" | "*.js" | "*.ts" | "*.go" | "*.cpp" | "*.h" | "*.swift" | "*.dart")).get().toSet
         IO.writeLines(prevOutputs, generated.toSeq.map(_.getAbsolutePath))
@@ -120,13 +121,13 @@ object Antlr4Plugin extends AutoPlugin {
       werror: Boolean,
       extra: Seq[String]
   ): Seq[String] = {
-    val cpStr = classpath.map(_.getPath).mkString(java.io.File.pathSeparator)
+    val cpStr = classpath.map(_.getAbsolutePath).mkString(java.io.File.pathSeparator)
     val args = Vector.newBuilder[String]
     args += "-cp" += cpStr += "org.antlr.v4.Tool"
-    args += "-o" += outputDir.getPath
+    args += "-o" += outputDir.getAbsolutePath
     args += "-Xexact-output-dir"
     packageName.foreach { p => args += "-package" += p }
-    libDir.foreach { d => args += "-lib" += d.getPath }
+    libDir.foreach { d => args += "-lib" += d.getAbsolutePath }
     language.foreach { lang => args += s"-Dlanguage=$lang" }
     options.foreach { case (k, v) => args += s"-D$k=$v" }
     args += (if (listener) "-listener" else "-no-listener")
@@ -136,10 +137,16 @@ object Antlr4Plugin extends AutoPlugin {
     args.result()
   }
 
-  private def runAntlr(toolArgs: Seq[String], srcFiles: Set[File], log: Logger): Int = {
-    val cmd = toolArgs ++ srcFiles.toSeq.sorted.map(_.getPath)
+  // ANTLR writes the grammar path into generated files; relative paths keep them independent of the checkout location.
+  private def runAntlr(toolArgs: Seq[String], srcFiles: Set[File], baseDir: File, log: Logger): Int = {
+    val base = baseDir.toPath.toAbsolutePath.normalize
+    def grammarArg(f: File): String = {
+      val p = f.toPath.toAbsolutePath.normalize
+      if (p.startsWith(base)) base.relativize(p).toString else p.toString
+    }
+    val cmd = toolArgs ++ srcFiles.toSeq.sorted.map(grammarArg)
     log.info(s"ANTLR4: java ${cmd.mkString(" ")}")
-    Process("java", cmd) ! log
+    Process("java" +: cmd, base.toFile) ! log
   }
 
   override def projectSettings: Seq[Setting[_]] = inConfig(Antlr4)(Seq(
